@@ -10,6 +10,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
 import kotlin.math.PI
 import kotlin.math.cos
@@ -31,7 +32,11 @@ data class FieldReading(
     val body: RectF?,
     val brightness: Float,
     val hue: Float,
-    val activity: Float
+    val activity: Float,
+    val poseScore: Float = 0f,
+    val stability: Float = 0f,
+    val detectedJoints: List<String> = emptyList(),
+    val missingJoints: List<String> = emptyList()
 ) {
     companion object {
         fun empty(brightness: Float, hue: Float, activity: Float) = FieldReading(
@@ -71,6 +76,10 @@ class AuraOverlayView @JvmOverloads constructor(
         textSize = 10f * density
     }
 
+    init {
+        isClickable = true
+    }
+
     private var pending: FieldReading = FieldReading.empty(0.5f, 40f, 0f)
     private val smooth = mutableMapOf<Anchor, PointF>()
     private val body = RectF()
@@ -80,6 +89,11 @@ class AuraOverlayView @JvmOverloads constructor(
     private var hue = 42f
     private var activity = 0f
     private var phase = 0f
+    private var scheme = ChakraScheme.CLASSIC_7
+    private var showLayers = true
+    private var showChakras = true
+    var onLevelTapped: ((ChakraCenter) -> Unit)? = null
+    private val sphereHits = mutableListOf<Pair<PointF, ChakraCenter>>()
 
     private val frameLoop = object : Runnable {
         override fun run() {
@@ -93,15 +107,37 @@ class AuraOverlayView @JvmOverloads constructor(
         pending = reading
     }
 
-    fun readingCaption(): String {
+    fun latestReading(): FieldReading = pending
+
+    fun setScheme(value: ChakraScheme) {
+        scheme = value
+        invalidate()
+    }
+
+    fun setLayerVisibility(layers: Boolean, chakras: Boolean) {
+        showLayers = layers
+        showChakras = chakras
+        invalidate()
+    }
+
+    fun metricsCaption(): String {
         val reading = pending
-        if (!reading.present) return "Ищу силуэт — поле встанет на тело"
-        val light = when {
-            reading.brightness < 0.28f -> "тусклый свет"
-            reading.brightness > 0.72f -> "яркий свет"
-            else -> "ровный свет"
+        val light = (reading.brightness * 100).toInt()
+        val dim = if (reading.brightness < 0.22f) " · мало света" else ""
+        if (!reading.present) {
+            val found = reading.detectedJoints.ifEmpty { listOf("нет") }.joinToString()
+            return "Силуэт не собран · свет $light% · точки: $found$dim"
         }
-        return "Биополе ${hueName(reading.hue)} · $light"
+        val pose = (reading.poseScore * 100).toInt()
+        val stable = (reading.stability * 100).toInt()
+        return "Свет $light% · поза $pose% · устойчивость $stable% · оттенок ${hueName(reading.hue)}$dim"
+    }
+
+    fun jointsCaption(): String {
+        val reading = pending
+        val found = reading.detectedJoints.ifEmpty { listOf("нет") }.joinToString()
+        val missing = reading.missingJoints.ifEmpty { listOf("нет") }.joinToString()
+        return "Найдены: $found. Нет: $missing"
     }
 
     override fun onAttachedToWindow() {
@@ -202,11 +238,18 @@ class AuraOverlayView @JvmOverloads constructor(
         val ry = rect.height() / 2f
         if (rx < 8f || ry < 8f) return
 
-        drawBiofield(canvas, cx, cy, rx, ry, alpha)
-        drawSubtleBodies(canvas, cx, cy, rx, ry, alpha)
-        drawEthericShell(canvas, anchors, alpha)
-        drawSpine(canvas, anchors, alpha)
-        drawChakras(canvas, anchors, rx, alpha)
+        if (showLayers) {
+            drawBiofield(canvas, cx, cy, rx, ry, alpha)
+            drawSubtleBodies(canvas, cx, cy, rx, ry, alpha)
+            drawEthericShell(canvas, anchors, alpha)
+        }
+        if (showChakras && scheme == ChakraScheme.CLASSIC_7) {
+            drawSpine(canvas, anchors, alpha)
+            drawChakras(canvas, anchors, rx, alpha)
+        }
+        if (showChakras && scheme == ChakraScheme.GARGALYK_0_21) {
+            drawLevelSphere(canvas, alpha)
+        }
     }
 
     private fun drawBiofield(canvas: Canvas, cx: Float, cy: Float, rx: Float, ry: Float, alpha: Float) {
@@ -339,7 +382,11 @@ class AuraOverlayView @JvmOverloads constructor(
             val pulse = 0.9f + 0.1f * sin(phase * 2.2f + index)
             val radius = base * spec.scale * pulse * (0.82f + brightness * 0.35f)
             drawChakra(canvas, point, radius, spec, index, alpha)
-            drawChakraLabel(canvas, point, radius, spec.name, alpha)
+            val modelName = ChakraSystems.classic7
+                .firstOrNull { it.bodyAnchor == spec.anchor }
+                ?.name
+                ?: spec.name
+            drawChakraLabel(canvas, point, radius, modelName, alpha)
         }
     }
 
@@ -399,6 +446,61 @@ class AuraOverlayView @JvmOverloads constructor(
         textPaint.alpha = 255
     }
 
+    private fun drawLevelSphere(canvas: Canvas, alpha: Float) {
+        sphereHits.clear()
+        val centers = ChakraSystems.gargalyk0to21
+        val cx = width * 0.78f
+        val cy = height * 0.40f
+        val radius = minOf(width, height) * 0.20f
+        fillPaint.shader = RadialGradient(
+            cx, cy, radius * 1.15f,
+            withAlpha(Color.rgb(186, 140, 255), (70 * alpha).toInt()),
+            Color.TRANSPARENT,
+            Shader.TileMode.CLAMP
+        )
+        fillPaint.style = Paint.Style.FILL
+        canvas.drawCircle(cx, cy, radius * 1.15f, fillPaint)
+        fillPaint.shader = null
+        textPaint.textAlign = Paint.Align.CENTER
+        textPaint.textSize = 10f * density
+        textPaint.alpha = (230 * alpha).toInt().coerceIn(0, 255)
+        canvas.drawText("уровни 0–21", cx, cy - radius - 8f * density, textPaint)
+        canvas.drawText("не точки тела", cx, cy + radius + 14f * density, textPaint)
+        centers.forEachIndexed { index, center ->
+            val t = index / centers.size.toFloat() * (PI * 2.0).toFloat() + phase * 0.15f
+            val depth = 0.72f + 0.28f * ((sin(t) + 1f) / 2f)
+            val x = cx + cos(t) * radius * depth
+            val y = cy + sin(t) * radius * 0.62f * depth
+            val point = PointF(x, y)
+            sphereHits += point to center
+            val color = groupColor(center.group)
+            fillPaint.color = withAlpha(color, (210 * alpha * depth).toInt())
+            canvas.drawCircle(x, y, (7f + depth * 4f) * density, fillPaint)
+            textPaint.alpha = (255 * alpha).toInt().coerceIn(0, 255)
+            canvas.drawText(center.id.toString(), x, y - 10f * density, textPaint)
+        }
+        textPaint.textAlign = Paint.Align.LEFT
+        textPaint.textSize = 11f * density
+        textPaint.alpha = 255
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (scheme != ChakraScheme.GARGALYK_0_21 || !showChakras) return false
+        if (event.action != MotionEvent.ACTION_UP) return true
+        val hit = sphereHits.minByOrNull { dist(it.first, PointF(event.x, event.y)) } ?: return false
+        if (dist(hit.first, PointF(event.x, event.y)) > 28f * density) return false
+        onLevelTapped?.invoke(hit.second)
+        return true
+    }
+
+    private fun groupColor(group: ChakraGroup): Int = when (group) {
+        ChakraGroup.BODY_AND_PERSONAL_EXPERIENCE -> Color.rgb(239, 108, 0)
+        ChakraGroup.RELATIONSHIPS_AND_LINEAGE -> Color.rgb(67, 160, 71)
+        ChakraGroup.SUBTLE_BEINGS_AND_CIVILIZATIONS -> Color.rgb(38, 198, 218)
+        ChakraGroup.UNIVERSAL_AND_COSMIC -> Color.rgb(149, 117, 205)
+        ChakraGroup.KARMA -> Color.rgb(255, 214, 90)
+    }
+
     private fun drawHint(canvas: Canvas) {
         textPaint.textAlign = Paint.Align.CENTER
         textPaint.textSize = 15f * density
@@ -420,20 +522,31 @@ class AuraOverlayView @JvmOverloads constructor(
         )
 
         legendPaint.alpha = 230
-        canvas.drawText(
-            "Тела: духовное · астральное · ментальное · эмоц. · эфирное",
-            pad + 8f * density,
-            top + rowH * 0.55f,
-            legendPaint
-        )
+        val layersLine = if (showLayers) {
+            "Тела: духовное · астральное · ментальное · эмоц. · эфирное"
+        } else {
+            "Тонкие тела скрыты"
+        }
+        canvas.drawText(layersLine, pad + 8f * density, top + rowH * 0.55f, legendPaint)
 
         var x = pad + 8f * density
         val y = top + rowH * 1.55f
-        CHAKRAS.forEach { spec ->
-            fillPaint.color = spec.color
-            canvas.drawCircle(x + 4f * density, y - 3f * density, 4f * density, fillPaint)
-            canvas.drawText(spec.short, x + 12f * density, y, legendPaint)
-            x += legendPaint.measureText(spec.short) + 22f * density
+        if (!showChakras) {
+            canvas.drawText("Чакры скрыты", x, y, legendPaint)
+        } else if (scheme == ChakraScheme.GARGALYK_0_21) {
+            canvas.drawText("Сфера 0–21: смысл уровня, без координат на теле", x, y, legendPaint)
+        } else {
+            CHAKRAS.forEach { spec ->
+                val short = ChakraSystems.classic7
+                    .firstOrNull { it.bodyAnchor == spec.anchor }
+                    ?.name
+                    ?.take(4)
+                    ?: spec.short
+                fillPaint.color = spec.color
+                canvas.drawCircle(x + 4f * density, y - 3f * density, 4f * density, fillPaint)
+                canvas.drawText(short, x + 12f * density, y, legendPaint)
+                x += legendPaint.measureText(short) + 22f * density
+            }
         }
     }
 

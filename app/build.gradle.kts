@@ -11,8 +11,8 @@ android {
         applicationId = "com.gargalyk.aura"
         minSdk = 31
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {
@@ -44,4 +44,5 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.3.4")
     implementation("androidx.camera:camera-view:1.3.4")
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    testImplementation("junit:junit:4.13.2")
 }

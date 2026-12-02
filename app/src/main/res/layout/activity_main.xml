@@ -15,7 +15,7 @@
         android:id="@+id/auraOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="52dp"
+        android:layout_marginBottom="118dp"
         android:clickable="false"
         android:focusable="false" />
 
@@ -50,42 +50,82 @@
             android:paddingTop="6dp"
             android:paddingEnd="12dp"
             android:paddingBottom="6dp"
-            android:text="Художественная модель: слои по силуэту, оттенок поля по цвету и яркости кадра"
+            android:text="Слои и чакры — выбранная модель. Свет, поза и суставы — данные кадра"
             android:textColor="#E6FFFFFF"
             android:textSize="12sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:background="#CC000000"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:paddingStart="12dp"
-        android:paddingEnd="8dp">
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/statusText"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Ищу силуэт — поле встанет на тело"
+            android:text="Силуэт не собран"
             android:textColor="#FFFFFF"
             android:textSize="13sp" />
 
         <TextView
-            android:id="@+id/switchCamera"
-            android:layout_width="wrap_content"
+            android:id="@+id/jointsText"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#33FFFFFF"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp"
-            android:text="Камера"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp" />
+            android:layout_marginTop="2dp"
+            android:text="Найдены: нет"
+            android:textColor="#CCFFFFFF"
+            android:textSize="11sp" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/switchScheme"
+                    style="@style/AuraChip"
+                    android:text="Схема: 7" />
+
+                <TextView
+                    android:id="@+id/toggleLayers"
+                    style="@style/AuraChip"
+                    android:text="Слои: вкл" />
+
+                <TextView
+                    android:id="@+id/toggleChakras"
+                    style="@style/AuraChip"
+                    android:text="Чакры: вкл" />
+
+                <TextView
+                    android:id="@+id/openLevels"
+                    style="@style/AuraChip"
+                    android:text="Уровни"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/exportReport"
+                    style="@style/AuraChip"
+                    android:text="Отчёт" />
+
+                <TextView
+                    android:id="@+id/switchCamera"
+                    style="@style/AuraChip"
+                    android:text="Камера" />
+            </LinearLayout>
+        </HorizontalScrollView>
     </LinearLayout>
 
 </FrameLayout>
