@@ -21,7 +21,7 @@
 
 ## Установка
 
-Опубликованная сборка 1.1 лежит в [GitHub Releases](https://github.com/IJenia001/AuraApp/releases) — файл `Aura-1.1-android12.apk`. Исходники в `main` уже версии 1.2: схема 0–21, метрики кадра и отчёт.
+Актуальная сборка 1.2 лежит в [GitHub Releases](https://github.com/IJenia001/AuraApp/releases/tag/v1.2) — файл `Aura-1.2-android12.apk`. В ней есть схема 0–21, метрики кадра и отчёт.
 
 1. Скачайте APK на телефон с Android 12 или новее.
 2. Откройте файл и разрешите установку из этого источника.
